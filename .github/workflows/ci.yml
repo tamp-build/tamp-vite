@@ -42,7 +42,7 @@ jobs:
 
       - name: Install Vite + Vitest
         run: |
-          npm install -g vite@5.4.10 vitest@1.6.0
+          npm install -g --ignore-scripts vite@5.4.10 vitest@1.6.0
           vite --version
           vitest --version
 
