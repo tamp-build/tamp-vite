@@ -10,9 +10,15 @@ Requires `Tamp.Core ≥ 1.0.3`.
 
 ## Why both in one package
 
-Vitest's major tracks Vite's: Vitest 1 ↔ Vite 5, Vitest 2 ↔ Vite 6.
-Per ADR 0002 the V-pin tracks the headline tool (Vite), and Vitest
-gets a sub-namespace.
+Vitest 1.x runs on Vite 5. Per ADR 0002 the V-pin tracks the headline
+tool (Vite), and Vitest gets a sub-namespace.
+
+## Supported versions
+
+Vite 5.x and Vitest 1.x. The flags were checked against Vite 5.0.0, 5.4.10
+and 5.4.21, and Vitest 1.0.0, 1.6.0 and 1.6.1. The arguments `Typecheck`
+emits also work on Vitest 2.1, 3.2, 4.1 and 5.1; the other verbs were not
+checked on those majors.
 
 ## Install
 
@@ -30,15 +36,16 @@ gets a sub-namespace.
 
 | Verb | Notes |
 |---|---|
-| `Dev` | Dev server. `--host`, `--port`, `--strictPort`, `--https`, `--open`, `--cors`. |
-| `BuildProject` | Production build. `--outDir`, `--assetsDir`, `--ssr`, `--sourcemap`, `--minify`, `--manifest`, `--ssrManifest`, `--emptyOutDir`, `--watch`, repeated `--target`. |
+| `Dev` | Dev server. `--host`, `--port`, `--strictPort`, `--open`, `--cors`. No `--https`: Vite 5 removed it, so configure HTTPS in the vite config. |
+| `BuildProject` | Production build. `--outDir`, `--assetsDir`, `--ssr`, `--sourcemap`, `--minify`, `--manifest`, `--ssrManifest`, `--emptyOutDir`, `--watch`, `--target`. One target only: for several, set `build.target` in the vite config. |
 | `Preview` | Local preview of `dist/`. |
 | `OptimizeDeps` | Force pre-bundle of deps. |
 | `Raw` | Escape hatch. |
 
 Common flags (all verbs): `--config`, `--mode`, `--base`,
-`--logLevel`, `--clearScreen` / `--no-clearScreen`, `--force`,
-`--debug [category]`, `--filter`.
+`--logLevel`, `--clearScreen` / `--no-clearScreen`,
+`--debug [category]`, `--filter`. `--force` goes to `Dev` and
+`OptimizeDeps` only; Vite rejects it on the other verbs.
 
 ### `Tamp.Vite.V5.Vitest`
 
@@ -48,7 +55,7 @@ Common flags (all verbs): `--config`, `--mode`, `--base`,
 | `Watch` | Interactive mode. `--ui`, `--api [port]`. |
 | `Related` | Run only tests related to given files. |
 | `Bench` | Benchmark mode. |
-| `Typecheck` | tsc-via-vitest. |
+| `Typecheck` | Single run with type checking: `run --typecheck`, or `run --typecheck.only` with `SetOnly()` to leave the regular tests out. |
 | `Raw` | Escape hatch. |
 
 Common flags (all verbs): `--config`, `--root`, `--dir`, `--mode`,
@@ -56,6 +63,12 @@ Common flags (all verbs): `--config`, `--root`, `--dir`, `--mode`,
 `--passWithNoTests`, `--logHeapUsage`, `--coverage` /
 `--coverage.provider` / `--coverage.reporter` (repeatable) /
 `--coverage.reportsDirectory`.
+
+`Typecheck` needs TypeScript. Vitest 1.x starts `tsc` from `PATH`, so a
+TypeScript that is only installed in the project is not found unless
+`node_modules/.bin` is on `PATH`; the run then ends with a bare
+"Typecheck Error". Add the folder with `SetEnv("PATH", ...)` if you do not
+start your build through `npm` or `npx`.
 
 ## Quick example — HoldFast frontend CI
 

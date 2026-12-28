@@ -86,13 +86,33 @@ public sealed class ViteTests
     }
 
     [Fact]
-    public void Dev_Port_And_StrictPort_And_Https_Round_Trip()
+    public void Dev_Port_And_StrictPort_Round_Trip()
     {
-        var plan = Vite.Dev(FakeTool(), s => s.SetPort(5174).SetStrictPort().SetHttps());
-        Assert.Contains("--port", plan.Arguments);
-        Assert.Contains("5174", plan.Arguments);
-        Assert.Contains("--strictPort", plan.Arguments);
-        Assert.Contains("--https", plan.Arguments);
+        var plan = Vite.Dev(FakeTool(), s => s.SetPort(5174).SetStrictPort());
+        Assert.Equal(["dev", "--port", "5174", "--strictPort"], plan.Arguments);
+    }
+
+    // Vite 5 removed --https; the CLI answers "Unknown option `--https`" (#21).
+    [Fact]
+    public void Https_Throws_And_Names_The_Replacement()
+    {
+#pragma warning disable CS0618 // Testing the obsolete members.
+        var dev = Assert.Throws<InvalidOperationException>(() => Vite.Dev(FakeTool(), s => s.SetHttps()));
+        var preview = Assert.Throws<InvalidOperationException>(() => Vite.Preview(FakeTool(), s => s.SetHttps()));
+        Assert.Equal(["dev"], Vite.Dev(FakeTool(), s => s.SetHttps(false)).Arguments);
+#pragma warning restore CS0618
+        Assert.Contains("plugin-basic-ssl", dev.Message);
+        Assert.Contains("plugin-basic-ssl", preview.Message);
+    }
+
+    // Only dev and optimize have --force; the others answer "Unknown option `--force`" (#21).
+    [Fact]
+    public void Force_Is_Emitted_Only_Where_Vite_Accepts_It()
+    {
+        Assert.Equal(["dev", "--force"], Vite.Dev(FakeTool(), s => s.SetForce()).Arguments);
+        Assert.Equal(["optimize", "--force"], Vite.OptimizeDeps(FakeTool(), s => s.SetForce()).Arguments);
+        Assert.Equal(["build"], Vite.BuildProject(FakeTool(), s => s.SetForce()).Arguments);
+        Assert.Equal(["preview"], Vite.Preview(FakeTool(), s => s.SetForce()).Arguments);
     }
 
     [Fact]
@@ -123,32 +143,40 @@ public sealed class ViteTests
             .SetSsrManifest()
             .SetEmptyOutDir(true)
             .SetWatch()
-            .AddTarget("es2020")
-            .AddTarget("chrome100"));
-        var args = plan.Arguments;
-        Assert.Contains("--outDir", args);
-        Assert.Contains("dist", args);
-        Assert.Contains("--assetsDir", args);
-        Assert.Contains("static", args);
-        Assert.Contains("--assetsInlineLimit", args);
-        Assert.Contains("4096", args);
-        Assert.Contains("--ssr", args);
-        Assert.Contains("src/entry-server.ts", args);
-        Assert.Contains("--sourcemap", args);
-        Assert.Contains("hidden", args);
-        Assert.Contains("--minify", args);
-        Assert.Contains("terser", args);
-        Assert.Contains("--manifest", args);
-        Assert.Contains("--ssrManifest", args);
-        Assert.Contains("--emptyOutDir", args);
-        Assert.Contains("--watch", args);
+            .AddTarget("es2020"));
+        Assert.Equal(
+            [
+                "build",
+                "--outDir", "dist",
+                "--assetsDir", "static",
+                "--assetsInlineLimit", "4096",
+                "--ssr", "src/entry-server.ts",
+                "--sourcemap", "hidden",
+                "--minify", "terser",
+                "--manifest",
+                "--ssrManifest",
+                "--emptyOutDir",
+                "--watch",
+                "--target", "es2020",
+            ],
+            plan.Arguments);
+    }
 
-        // Multiple targets emit as repeated --target pairs in order.
-        var first = IndexOf(args, "--target");
-        var second = IndexOf(args, "--target", first + 1);
-        Assert.True(first >= 0 && second > first);
-        Assert.Equal("es2020", args[first + 1]);
-        Assert.Equal("chrome100", args[second + 1]);
+    // Vite keeps only the last --target, and has no list form on the command line (#21).
+    [Fact]
+    public void Build_Two_Different_Targets_Throw_Instead_Of_Building_For_The_Last()
+    {
+        var ex = Assert.Throws<InvalidOperationException>(
+            () => Vite.BuildProject(FakeTool(), s => s.AddTarget("es2020").AddTarget("safari14")));
+        Assert.Contains("es2020, safari14", ex.Message);
+        Assert.Contains("build.target", ex.Message);
+    }
+
+    [Fact]
+    public void Build_The_Same_Target_Twice_Is_Emitted_Once()
+    {
+        var plan = Vite.BuildProject(FakeTool(), s => s.AddTarget("es2020").AddTarget("es2020"));
+        Assert.Equal(["build", "--target", "es2020"], plan.Arguments);
     }
 
     [Fact]
@@ -176,20 +204,11 @@ public sealed class ViteTests
             .SetHost("0.0.0.0")
             .SetPort(4173)
             .SetStrictPort()
-            .SetHttps()
             .SetOpen("/")
             .SetOutDir("dist"));
-        var args = plan.Arguments;
-        Assert.Contains("--host", args);
-        Assert.Contains("0.0.0.0", args);
-        Assert.Contains("--port", args);
-        Assert.Contains("4173", args);
-        Assert.Contains("--strictPort", args);
-        Assert.Contains("--https", args);
-        Assert.Contains("--open", args);
-        Assert.Contains("/", args);
-        Assert.Contains("--outDir", args);
-        Assert.Contains("dist", args);
+        Assert.Equal(
+            ["preview", "--host", "0.0.0.0", "--port", "4173", "--strictPort", "--open", "/", "--outDir", "dist"],
+            plan.Arguments);
     }
 
     [Fact]

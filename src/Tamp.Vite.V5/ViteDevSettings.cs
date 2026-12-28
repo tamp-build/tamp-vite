@@ -16,7 +16,8 @@ public sealed class ViteDevSettings : ViteSettingsBase
     /// <summary>Fail if the chosen port is in use rather than walking up. Maps to <c>--strictPort</c>.</summary>
     public bool StrictPort { get; set; }
 
-    /// <summary>Use HTTPS. Maps to <c>--https</c>.</summary>
+    /// <summary>Vite 5 has no <c>--https</c> flag. Building a plan with this set throws; configure HTTPS in the vite config.</summary>
+    [Obsolete(HttpsRemoved)]
     public bool Https { get; set; }
 
     /// <summary>Open the browser on start. Optional URL. Maps to <c>--open [path]</c>.</summary>
@@ -31,6 +32,8 @@ public sealed class ViteDevSettings : ViteSettingsBase
     public ViteDevSettings SetHost(string? host) { Host = host; return this; }
     public ViteDevSettings SetPort(int port) { Port = port; return this; }
     public ViteDevSettings SetStrictPort(bool v = true) { StrictPort = v; return this; }
+    /// <summary>Not available in Vite 5; see <see cref="Https"/>.</summary>
+    [Obsolete(HttpsRemoved)]
     public ViteDevSettings SetHttps(bool v = true) { Https = v; return this; }
     public ViteDevSettings SetOpen(string? path = "") { Open = path ?? ""; return this; }
     public ViteDevSettings SetCors(bool v = true) { Cors = v; return this; }
@@ -47,7 +50,9 @@ public sealed class ViteDevSettings : ViteSettingsBase
         }
         if (Port is { } p) { args.Add("--port"); args.Add(p.ToString()); }
         if (StrictPort) args.Add("--strictPort");
-        if (Https) args.Add("--https");
+#pragma warning disable CS0618 // The obsolete property still has to fail with a useful message.
+        if (Https) throw new InvalidOperationException(HttpsRemoved);
+#pragma warning restore CS0618
         if (Open is not null)
         {
             args.Add("--open");

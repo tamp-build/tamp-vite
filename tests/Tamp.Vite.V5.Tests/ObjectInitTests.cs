@@ -21,7 +21,7 @@ public sealed class ObjectInitTests
         var t = FakeTool();
         var fluent = Vite.Dev(t, s =>
         {
-            s.SetPort(5174).SetStrictPort().SetHost("0.0.0.0").SetHttps().SetRoot("./frontend");
+            s.SetPort(5174).SetStrictPort().SetHost("0.0.0.0").SetRoot("./frontend");
             s.SetConfig("vite.config.ts").SetMode("development");
         });
 
@@ -32,7 +32,6 @@ public sealed class ObjectInitTests
             Port = 5174,
             StrictPort = true,
             Host = "0.0.0.0",
-            Https = true,
             Root = "./frontend",
         });
 
@@ -52,8 +51,7 @@ public sealed class ObjectInitTests
                 .SetMinify("terser")
                 .SetManifest()
                 .SetEmptyOutDir(true)
-                .AddTarget("es2020")
-                .AddTarget("chrome100");
+                .AddTarget("es2020");
             s.SetMode("production");
         });
 
@@ -66,7 +64,7 @@ public sealed class ObjectInitTests
             Minify = "terser",
             Manifest = true,
             EmptyOutDir = true,
-            Target = { "es2020", "chrome100" },
+            Target = { "es2020" },
         });
 
         Assert.Equal(fluent.Arguments, objectInit.Arguments);
@@ -81,7 +79,6 @@ public sealed class ObjectInitTests
             Host = "0.0.0.0",
             Port = 4173,
             StrictPort = true,
-            Https = true,
             OutDir = "dist",
         }).Arguments;
 
@@ -91,7 +88,6 @@ public sealed class ObjectInitTests
         Assert.Contains("--port", args);
         Assert.Contains("4173", args);
         Assert.Contains("--strictPort", args);
-        Assert.Contains("--https", args);
         Assert.Contains("--outDir", args);
         Assert.Contains("dist", args);
     }
@@ -207,8 +203,7 @@ public sealed class ObjectInitTests
             Only = true,
         }).Arguments;
 
-        Assert.Equal("typecheck", args[0]);
-        Assert.Contains("--typecheck.only", args);
+        Assert.Equal(["run", "--typecheck.only"], args);
     }
 
     [Fact]

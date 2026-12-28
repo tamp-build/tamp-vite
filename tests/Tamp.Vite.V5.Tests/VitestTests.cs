@@ -37,7 +37,6 @@ public sealed class VitestTests
         Assert.Equal("watch", Vitest.Watch(FakeTool()).Arguments[0]);
         Assert.Equal("related", Vitest.Related(FakeTool(), s => s.AddFile("a.ts")).Arguments[0]);
         Assert.Equal("bench", Vitest.Bench(FakeTool()).Arguments[0]);
-        Assert.Equal("typecheck", Vitest.Typecheck(FakeTool()).Arguments[0]);
     }
 
     [Fact]
@@ -170,11 +169,26 @@ public sealed class VitestTests
         Assert.Equal("src/auth/logout.ts", args[^1]);
     }
 
+    // Vitest 1.0 replaced the `typecheck` command with flags on a normal run (#20).
     [Fact]
-    public void Typecheck_Only_Flag()
+    public void Typecheck_Is_A_Run_With_The_Typecheck_Flag()
     {
-        var plan = Vitest.Typecheck(FakeTool(), s => s.SetOnly());
-        Assert.Contains("--typecheck.only", plan.Arguments);
+        Assert.Equal(["run", "--typecheck"], Vitest.Typecheck(FakeTool()).Arguments);
+    }
+
+    [Fact]
+    public void Typecheck_Only_Is_A_Run_With_The_Only_Flag()
+    {
+        Assert.Equal(["run", "--typecheck.only"], Vitest.Typecheck(FakeTool(), s => s.SetOnly()).Arguments);
+    }
+
+    [Fact]
+    public void Typecheck_Common_Flags_Come_Before_The_Typecheck_Flag()
+    {
+        var plan = Vitest.Typecheck(FakeTool(), s => s.SetConfig("vitest.config.ts").SetDir("src").AddReporter("default").AddReporter("junit"));
+        Assert.Equal(
+            ["run", "--config", "vitest.config.ts", "--dir", "src", "--reporter", "default", "--reporter", "junit", "--typecheck"],
+            plan.Arguments);
     }
 
     [Fact]

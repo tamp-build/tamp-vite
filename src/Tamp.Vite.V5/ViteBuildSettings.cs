@@ -36,7 +36,14 @@ public sealed class ViteBuildSettings : ViteSettingsBase
     /// <summary>Watch mode rebuild. Maps to <c>--watch</c> / <c>-w</c>.</summary>
     public bool Watch { get; set; }
 
-    /// <summary>Target output formats (overrides config). Repeated. Maps to <c>--target</c>.</summary>
+    /// <summary>
+    /// Transpile target, such as <c>es2020</c> or <c>safari14</c> (overrides config). Maps to <c>--target</c>.
+    /// </summary>
+    /// <remarks>
+    /// Vite takes one target on the command line: it keeps only the last of a repeated flag, and rejects a
+    /// comma-separated list. Building a plan with two different targets throws; set <c>build.target</c> to an array
+    /// in the vite config for that.
+    /// </remarks>
     public List<string> Target { get; } = [];
 
     /// <summary>Optional project root (positional, last).</summary>
@@ -54,6 +61,8 @@ public sealed class ViteBuildSettings : ViteSettingsBase
     public ViteBuildSettings SetWatch(bool v = true) { Watch = v; return this; }
     public ViteBuildSettings AddTarget(string t) { Target.Add(t); return this; }
     public ViteBuildSettings SetRoot(string? path) { Root = path; return this; }
+
+    private protected override bool HasForceFlag => false;
 
     protected override IEnumerable<string> BuildVerbArguments()
     {
@@ -74,7 +83,15 @@ public sealed class ViteBuildSettings : ViteSettingsBase
         if (EmptyOutDir is true) args.Add("--emptyOutDir");
         else if (EmptyOutDir is false) args.Add("--emptyOutDir=false");
         if (Watch) args.Add("--watch");
-        foreach (var t in Target) { args.Add("--target"); args.Add(t); }
+        if (Target.Count > 0)
+        {
+            if (Target.Distinct().Count() > 1)
+                throw new InvalidOperationException(
+                    $"vite build: --target takes one value, but {string.Join(", ", Target)} were added, and Vite would build for the last only. "
+                    + "Set build.target to an array in the vite config instead.");
+            args.Add("--target");
+            args.Add(Target[0]);
+        }
         if (!string.IsNullOrEmpty(Root)) args.Add(Root!);
         return args;
     }
