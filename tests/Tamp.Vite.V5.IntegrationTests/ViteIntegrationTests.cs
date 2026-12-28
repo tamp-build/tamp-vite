@@ -117,10 +117,11 @@ public sealed class ViteIntegrationTests : IDisposable
     private CaptureResult Run(CommandPlan plan)
     {
         _output.WriteLine($"$ {plan.Executable} {string.Join(' ', plan.Arguments)}");
+        var clock = System.Diagnostics.Stopwatch.StartNew();
         var result = ProcessRunner.Capture(plan);
         foreach (var line in result.Lines)
             _output.WriteLine($"  [{line.Type}] {line.Text}");
-        _output.WriteLine($"  → exit {result.ExitCode}");
+        _output.WriteLine($"  → exit {result.ExitCode} after {clock.Elapsed}");
         return result;
     }
 
@@ -134,6 +135,69 @@ public sealed class ViteIntegrationTests : IDisposable
         var result = Run(plan);
         Assert.Equal(0, result.ExitCode);
         Assert.True(Directory.Exists(Path.Combine(_workdir.Value, "dist")));
+    }
+
+    [Fact]
+    public void Vite_Build_With_Force_And_A_Target_Is_Accepted()
+    {
+        // Vite 5.1 and later answer "Unknown option `--force`" when build gets the flag.
+        var tool = ResolveTool("vite");
+        var plan = WithNodePath(Vite.BuildProject(tool, new ViteBuildSettings
+        {
+            WorkingDirectory = _workdir.Value,
+            LogLevel = "error",
+            Force = true,
+            Target = { "es2020" },
+        }));
+        Assert.Equal(0, Run(plan).ExitCode);
+    }
+
+    [Fact]
+    public void Vitest_Typecheck_Checks_Types_With_And_Without_The_Regular_Tests()
+    {
+        // The type tests import 'vitest', and tsc does not read NODE_PATH, so this fixture has its own install.
+        var npm = ResolveTool("npm");
+        var install = new CommandPlan
+        {
+            Executable = npm.Executable.Value,
+            Arguments = ["install", "--no-audit", "--no-fund", "--ignore-scripts", "vitest@1.6.0", "typescript@5.4.5"],
+            WorkingDirectory = _workdir.Value,
+        };
+        Assert.Equal(0, Run(install).ExitCode);
+
+        File.WriteAllText(Path.Combine(_workdir.Value, "tsconfig.json"), """
+            {
+              "compilerOptions": { "strict": true, "module": "esnext", "target": "es2022", "moduleResolution": "bundler", "skipLibCheck": true, "types": [] },
+              "include": ["*.ts"]
+            }
+            """);
+        var typeTest = Path.Combine(_workdir.Value, "main.test-d.ts");
+        File.WriteAllText(typeTest, "import { it, expectTypeOf } from 'vitest';\nit('is a number', () => { expectTypeOf(1).toEqualTypeOf<number>(); });\n");
+
+        // Vitest 1.x starts `tsc` from PATH.
+        var bin = Path.Combine(_workdir.Value, "node_modules", ".bin");
+        var vitest = new Tool(AbsolutePath.Create(Path.Combine(bin, OperatingSystem.IsWindows() ? "vitest.cmd" : "vitest")));
+        var path = bin + Path.PathSeparator + Environment.GetEnvironmentVariable("PATH");
+
+        CaptureResult Typecheck(bool only)
+        {
+            var settings = new VitestTypecheckSettings { WorkingDirectory = _workdir.Value, Only = only };
+            settings.SetEnv("PATH", path).SetEnv("NO_COLOR", "1");
+            return Run(Vitest.Typecheck(vitest, settings));
+        }
+
+        var both = Typecheck(only: false);
+        Assert.Equal(0, both.ExitCode);
+        Assert.Contains("main.test-d.ts", both.StdoutText);
+        Assert.Contains("main.test.js", both.StdoutText);
+
+        var typesOnly = Typecheck(only: true);
+        Assert.Equal(0, typesOnly.ExitCode);
+        Assert.Contains("main.test-d.ts", typesOnly.StdoutText);
+        Assert.DoesNotContain("main.test.js", typesOnly.StdoutText);
+
+        File.WriteAllText(typeTest, "import { it, expectTypeOf } from 'vitest';\nit('is a number', () => { expectTypeOf(1).toEqualTypeOf<string>(); });\n");
+        Assert.NotEqual(0, Typecheck(only: true).ExitCode);
     }
 
     [Fact]

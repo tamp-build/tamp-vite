@@ -25,6 +25,10 @@ public static class Vitest
     public static CommandPlan Bench(Tool tool, Action<VitestBenchSettings>? configure = null)
         => Build<VitestBenchSettings>(tool, configure);
 
+    /// <summary>
+    /// A single run with type checking: <c>vitest run --typecheck</c>, or <c>--typecheck.only</c> to leave the
+    /// regular tests out.
+    /// </summary>
     public static CommandPlan Typecheck(Tool tool, Action<VitestTypecheckSettings>? configure = null)
         => Build<VitestTypecheckSettings>(tool, configure);
 

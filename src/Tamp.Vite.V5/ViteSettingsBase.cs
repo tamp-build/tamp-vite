@@ -3,8 +3,9 @@ namespace Tamp.Vite.V5;
 /// <summary>
 /// Common base for Vite 5.x verb settings. Holds the flags every verb
 /// accepts: <c>--config</c>, <c>--mode</c>, <c>--base</c>,
-/// <c>--logLevel</c>, <c>--clearScreen</c>, <c>--force</c>,
-/// <c>--debug</c>, <c>--filter</c>.
+/// <c>--logLevel</c>, <c>--clearScreen</c>, <c>--debug</c>,
+/// <c>--filter</c>; and <c>--force</c>, which only <c>dev</c> and
+/// <c>optimize</c> accept.
 /// </summary>
 public abstract class ViteSettingsBase
 {
@@ -26,7 +27,10 @@ public abstract class ViteSettingsBase
     /// <summary>Allow/forbid terminal clear at startup. <c>true</c> → <c>--clearScreen</c>; <c>false</c> → <c>--no-clearScreen</c>.</summary>
     public bool? ClearScreen { get; set; }
 
-    /// <summary>Force optimizer to ignore cache and re-bundle. Maps to <c>--force</c>.</summary>
+    /// <summary>
+    /// Force the dependency optimizer to ignore its cache and re-bundle. Maps to <c>--force</c> on <c>dev</c> and
+    /// <c>optimize</c>. Has no effect on <c>build</c> and <c>preview</c>: Vite rejects the flag there.
+    /// </summary>
     public bool Force { get; set; }
 
     /// <summary>Show debug logs. Optional category filter. Maps to <c>--debug</c> / <c>-d</c>.</summary>
@@ -46,6 +50,12 @@ public abstract class ViteSettingsBase
     public ViteSettingsBase SetDebug(string? category = "") { Debug = category ?? ""; return this; }
     public ViteSettingsBase SetFilter(string filter) { Filter = filter; return this; }
 
+    private protected const string HttpsRemoved =
+        "Vite 5 removed the --https flag. Set server.https / preview.https in the vite config, or use @vitejs/plugin-basic-ssl.";
+
+    /// <summary>Whether this verb's command accepts <c>--force</c>.</summary>
+    private protected virtual bool HasForceFlag => true;
+
     protected abstract IEnumerable<string> BuildVerbArguments();
 
     protected virtual IReadOnlyList<Secret> CollectSecrets() => Array.Empty<Secret>();
@@ -58,7 +68,7 @@ public abstract class ViteSettingsBase
         if (!string.IsNullOrEmpty(LogLevel)) { args.Add("--logLevel"); args.Add(LogLevel!); }
         if (ClearScreen is true) args.Add("--clearScreen");
         else if (ClearScreen is false) args.Add("--no-clearScreen");
-        if (Force) args.Add("--force");
+        if (Force && HasForceFlag) args.Add("--force");
         if (Debug is not null)
         {
             args.Add("--debug");

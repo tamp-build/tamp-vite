@@ -6,6 +6,22 @@ All notable changes to **Tamp.Vite** are recorded here. Format follows
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-28 - Vitest.Typecheck works, and no flag that Vite 5 rejects
+
+### Fixed
+
+- **`Vitest.Typecheck` failed on every Vitest 1.x** (#20). It emitted `vitest typecheck`, a command Vitest 1.0 removed; what is left of it only throws. It now emits `vitest run --typecheck`, or `vitest run --typecheck.only` with `SetOnly()`.
+
+  Every call was affected, so there is no working build to break. Without `SetOnly()` your regular tests run too, next to the type tests. Vitest 1.x looks for `tsc` on `PATH`: if a run ends with a bare "Typecheck Error", add `node_modules/.bin` to `PATH` (see the README).
+
+- **`Vite.BuildProject` with two targets built for the last one only** (#21). Vite keeps only the last of a repeated `--target`, without a warning, and has no list form on the command line. Two different targets now throw `InvalidOperationException` when the plan is built.
+
+  If you get that exception after upgrading, your bundle was transpiled for the last target only. Set `build.target` to an array in the vite config and drop the `AddTarget` calls.
+
+- **`SetForce()` made `BuildProject` and `Preview` fail** (#21) with ``Unknown option `--force` `` (`BuildProject` from Vite 5.1). The flag now goes to `Dev` and `OptimizeDeps` only, the verbs that have it.
+
+- **`SetHttps()` made `Dev` and `Preview` fail** (#21) with ``Unknown option `--https` ``. Vite 5 removed the flag. `Https` and `SetHttps` are now marked obsolete, and using them throws with a message that says what to do instead: set `server.https` or `preview.https` in the vite config, or use `@vitejs/plugin-basic-ssl`.
+
 ## [0.2.0] - 2026-11-20 - .NET 11 in, .NET 8 and .NET 9 out
 
 ### Changed
